@@ -8,7 +8,7 @@
     "build": "vite build && vite build -c vite.remote.config.ts",
     "dev:remote": "vite -c vite.remote.config.ts",
     "build:remote": "vite build -c vite.remote.config.ts",
-    "test:remote": "node --test --experimental-strip-types remote/test/crypto.test.ts",
+    "test:remote": "node --test --test-timeout=60000 --experimental-strip-types remote/test/crypto.test.ts remote/test/protocol.test.ts",
     "mock:remote": "node remote/dev/mock-server.mjs",
     "tauri": "tauri"
   },

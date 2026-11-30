@@ -78,6 +78,10 @@ jobs:
         run: |
           pnpm tauri android init --ci
           pnpm tauri icon assets/icon.png
+          # our MainActivity: system bar + keyboard insets (see the file)
+          MA=$(find remote/src-tauri/gen/android/app/src/main -name MainActivity.kt | head -1)
+          cp remote/src-tauri/android/MainActivity.kt "$MA"
+          grep -E "targetSdk|minSdk|compileSdk" remote/src-tauri/gen/android/app/build.gradle.kts || true
 
       - name: Build
         run: pnpm tauri android build --ci --apk --target aarch64 --target armv7

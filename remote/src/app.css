@@ -1,0 +1,379 @@
+/* Kilat Remote: the desktop app's language (src/app.css) sized for touch.
+   Dark, warm-neutral filled surfaces instead of outlined boxes, soft corners,
+   Instrument Sans + JetBrains Mono. The lightning yellow only marks the
+   primary action, the selected item and "an agent is working".
+   No gradients, glows or blur. */
+
+@font-face {
+  font-family: "Instrument Sans Variable";
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 700;
+  src: url("../../src/assets/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Sans Variable";
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 700;
+  src: url("../../src/assets/fonts/instrument-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 800;
+  src: url("../../src/assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+:root {
+  --bg: #0f0f0e;
+  --bg-1: #141413;
+  --bg-2: #1b1b19;
+  --bg-3: #242421;
+  --bg-4: #2c2c29;
+  --line: #262624;
+  --line-2: #363632;
+  --line-3: #4a4a45;
+  --fg: #ecebe5;
+  --fg-2: #b5b3aa;
+  --muted: #7f7d75;
+  --accent: #ffc83d;
+  --accent-hover: #ffd567;
+  --accent-ink: #151200;
+  --ok: #6fc98b;
+  --warn: #ff9e45;
+  --warn-soft: rgba(255, 158, 69, 0.1);
+  --err: #f2685d;
+  --err-soft: rgba(242, 104, 93, 0.1);
+  --claude: #e3895f;
+  --codex: #8db7ff;
+  --radius-lg: 14px;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --sans: "Instrument Sans Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "JetBrains Mono Variable", "SF Mono", Menlo, "Cascadia Code", Consolas, monospace;
+  --shadow-pop: 0 14px 40px rgba(0, 0, 0, 0.55);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* while the native QR scanner runs, the camera is behind a transparent webview */
+html.scanning,
+html.scanning body {
+  background: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------- buttons */
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  border: none;
+  background: var(--bg-2);
+  border-radius: var(--radius);
+  padding: 0 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+button:active:not(:disabled) {
+  background: var(--bg-3);
+}
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: var(--bg-3);
+  }
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+button.primary:active:not(:disabled) {
+  background: var(--accent-hover);
+}
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}
+/* a disabled primary action goes neutral instead of a dimmed yellow */
+button.primary:disabled {
+  background: var(--bg-3);
+  color: var(--muted);
+  opacity: 1;
+}
+button.ghost {
+  background: transparent;
+}
+button.icon {
+  padding: 0;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--fg-2);
+}
+button.small {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+}
+button.wide {
+  width: 100%;
+}
+button.link {
+  display: inline;
+  min-height: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+}
+button.danger {
+  color: var(--err);
+}
+
+/* -------------------------------------------------------------- fields */
+
+/* 16px and up: iOS doesn't zoom into the field */
+input[type="text"],
+input[type="url"],
+select,
+textarea {
+  font-size: 16px;
+  background: var(--bg-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  outline: none;
+  width: 100%;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+select {
+  appearance: none;
+  min-height: 44px;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237f7d75' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+select option {
+  background: var(--bg-2);
+  color: var(--fg);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--bg-3);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+
+::selection {
+  background: rgba(255, 200, 61, 0.28);
+}
+
+/* tablets and computer browsers: thin dark scrollbars (phones overlay their own) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2c2c29 transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c2c29;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ----------------------------------------------------------- utilities */
+
+.muted {
+  color: var(--muted);
+}
+.mono {
+  font-family: var(--mono);
+}
+.spacer {
+  flex: 1;
+}
+
+.label {
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.label.bolt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.label.bolt::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  flex: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffc83d' d='M13.5 2L4 14h7l-1.5 8L20 9.5h-7.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 600 12px/1 var(--mono);
+}
+
+/* thread status marker, same meaning and colours as the desktop sidebar */
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  background: var(--line-3);
+}
+.dot.ok {
+  background: var(--ok);
+}
+.dot.warn {
+  background: var(--warn);
+}
+.dot.err {
+  background: var(--err);
+}
+.dot.run {
+  background: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--bg-3);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.badge.claude::before,
+.badge.codex::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+}
+.badge.claude::before {
+  background: var(--claude);
+}
+.badge.codex::before {
+  background: var(--codex);
+}
+
+.spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line-2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot.run,
+  .spin {
+    animation: none;
+  }
+}
