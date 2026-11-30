@@ -1,0 +1,225 @@
+# Build Kilat Remote, the phone app (remote/), for Android (.apk) and iOS
+# (unsigned .ipa, for sideloading with AltStore / SideStore / Sideloadly).
+# Runs on pushes to the remote-control branch, on v* tags (the files are added
+# to that tag's GitHub Release) and by hand.
+#
+# Android signing uses these repository secrets when they exist; without them
+# the APK is signed with a throwaway key (a warning says so):
+#   ANDROID_KEYSTORE_BASE64    base64 of the keystore file (.jks / .keystore)
+#   ANDROID_KEYSTORE_PASSWORD  the keystore password
+#   ANDROID_KEY_ALIAS          the key alias
+#   ANDROID_KEY_PASSWORD       the key password
+#
+# TAURI_APP_PATH / TAURI_FRONTEND_PATH point the Tauri CLI at the phone app
+# (remote/src-tauri) instead of the desktop app (src-tauri/). The CLI is
+# started as `pnpm tauri`, so the Gradle / Xcode build steps it generates call
+# `pnpm tauri ...` too and, inheriting these variables, build the same app.
+name: Mobile
+
+on:
+  push:
+    branches: [remote-control]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAURI_APP_PATH: ${{ github.workspace }}/remote/src-tauri
+  TAURI_FRONTEND_PATH: ${{ github.workspace }}/remote
+
+jobs:
+  android:
+    name: Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android NDK
+        run: |
+          set -euo pipefail
+          NDK_VERSION=27.3.13750724
+          if [ ! -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          fi
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./remote/src-tauri -> target"
+          key: android
+
+      - run: pnpm install --frozen-lockfile
+
+      # crypto test vectors + the app's connection against the dev mock server
+      - name: Remote app tests
+        run: pnpm test:remote
+
+      - name: Generate the Android project and icons
+        run: |
+          pnpm tauri android init --ci
+          pnpm tauri icon assets/icon.png
+          # our MainActivity: system bar + keyboard insets (see the file)
+          MA=$(find remote/src-tauri/gen/android/app/src/main -name MainActivity.kt | head -1)
+          cp remote/src-tauri/android/MainActivity.kt "$MA"
+          grep -E "targetSdk|minSdk|compileSdk" remote/src-tauri/gen/android/app/build.gradle.kts || true
+
+      - name: Build
+        run: pnpm tauri android build --ci --apk --target aarch64 --target armv7
+
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          APK=$(find remote/src-tauri/gen/android/app/build/outputs/apk -name '*universal-release-unsigned.apk' | head -1)
+          if [ -z "$APK" ]; then
+            echo "::error::No unsigned universal release APK found"
+            find remote/src-tauri/gen/android/app/build/outputs -name '*.apk'
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/release.keystore"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS"
+            export KS_PASS="$ANDROID_KEYSTORE_PASSWORD" KEY_PASS="$ANDROID_KEY_PASSWORD" ALIAS="$ANDROID_KEY_ALIAS"
+          else
+            echo "::warning title=Android signing::The ANDROID_KEYSTORE_* secrets are not set, so this APK is signed with a throwaway key. Phones can't update it in place with an APK signed by another key."
+            export KS_PASS=throwaway KEY_PASS=throwaway ALIAS=kilat-remote
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Kilat Remote (unofficial build)"
+          fi
+          "$BT/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$KS" --ks-pass env:KS_PASS --ks-key-alias "$ALIAS" --key-pass env:KEY_PASS \
+            --out KilatRemote_android.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs KilatRemote_android.apk
+          rm -f "$KS"
+          ls -l KilatRemote_android.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: KilatRemote_android.apk
+          path: KilatRemote_android.apk
+          if-no-files-found: error
+
+      - name: Add to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # release.yml (tauri-action) creates this tag's release with its notes:
+          # wait for it (up to 40 min) rather than create a bare one first.
+          for i in $(seq 1 80); do
+            gh release view "$TAG" > /dev/null 2>&1 && break
+            sleep 30
+          done
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "Kilat Code $TAG" --notes "" || gh release view "$TAG" > /dev/null
+          fi
+          gh release upload "$TAG" KilatRemote_android.apk --clobber
+
+  ios:
+    name: iOS (.ipa, unsigned)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./remote/src-tauri -> target"
+          key: ios
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: Generate the Xcode project and icons
+        run: |
+          pnpm tauri ios init --ci
+          pnpm tauri icon assets/icon.png
+
+      # No Apple developer account: build without signing. The CLI archives
+      # the app and zips Payload/Kilat Remote.app into an .ipa.
+      - name: Build (unsigned)
+        run: pnpm tauri ios build --ci --no-sign --target aarch64
+
+      - name: Collect the .ipa
+        run: |
+          set -euo pipefail
+          IPA=$(find remote/src-tauri/gen/apple/build -name '*.ipa' | head -1)
+          if [ -z "$IPA" ]; then
+            echo "::error::No .ipa found"
+            find remote/src-tauri/gen/apple/build -maxdepth 4
+            exit 1
+          fi
+          cp "$IPA" KilatRemote_ios.ipa
+          unzip -l KilatRemote_ios.ipa | head -20
+          ls -l KilatRemote_ios.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: KilatRemote_ios.ipa
+          path: KilatRemote_ios.ipa
+          if-no-files-found: error
+
+      - name: Add to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # release.yml (tauri-action) creates this tag's release with its notes:
+          # wait for it (up to 40 min) rather than create a bare one first.
+          for i in $(seq 1 80); do
+            gh release view "$TAG" > /dev/null 2>&1 && break
+            sleep 30
+          done
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "Kilat Code $TAG" --notes "" || gh release view "$TAG" > /dev/null
+          fi
+          gh release upload "$TAG" KilatRemote_ios.ipa --clobber
