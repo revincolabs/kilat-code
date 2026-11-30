@@ -293,9 +293,11 @@ pub struct Hub {
     server: Mutex<Option<watch::Sender<bool>>>,
 }
 
-/// Bind the server socket (all interfaces).
+/// Bind the server socket (all interfaces). `KILAT_REMOTE_BIND` (e.g.
+/// `127.0.0.1`) narrows it, for tests that shouldn't open the firewall.
 pub fn bind(port: u16) -> std::io::Result<std::net::TcpListener> {
-    let l = std::net::TcpListener::bind(("0.0.0.0", port))?;
+    let addr = std::env::var("KILAT_REMOTE_BIND").ok().filter(|a| !a.trim().is_empty()).unwrap_or_else(|| "0.0.0.0".into());
+    let l = std::net::TcpListener::bind((addr.trim(), port))?;
     l.set_nonblocking(true)?;
     Ok(l)
 }
