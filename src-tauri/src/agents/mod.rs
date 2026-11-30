@@ -303,7 +303,10 @@ impl AgentManager {
                 if c > 20 {
                     l.resize(c - 1, r);
                     std::thread::sleep(Duration::from_millis(80));
-                    l.resize(c, r);
+                    // Unless a view (e.g. a phone right after attaching) set its own size meanwhile.
+                    if *l.size.lock() == (c - 1, r) {
+                        l.resize(c, r);
+                    }
                 }
             });
         }
@@ -329,10 +332,23 @@ impl AgentManager {
         Ok(())
     }
 
-    pub fn resize(&self, thread_id: &str, cols: u16, rows: u16) {
-        if let Some(l) = self.current(thread_id) {
-            l.resize(cols.max(20), rows.max(5));
+    /// Resize the running agent's terminal. Same size: nothing happens (a
+    /// resize makes the TUI repaint; `attach` repaints on purpose through
+    /// `Live::resize`). True when the size changed.
+    pub fn resize(&self, thread_id: &str, cols: u16, rows: u16) -> bool {
+        let Some(l) = self.current(thread_id) else { return false };
+        let size = (cols.max(20), rows.max(5));
+        if *l.size.lock() == size {
+            return false;
         }
+        l.resize(size.0, size.1);
+        true
+    }
+
+    /// The terminal size of the thread's running agent (shared by every
+    /// view: the desktop and Kilat Remote phones).
+    pub fn size(&self, thread_id: &str) -> Option<(u16, u16)> {
+        self.current(thread_id).map(|l| *l.size.lock())
     }
 
     // ----------------------------------------------------------- launch

@@ -51,24 +51,29 @@ http://<first host>:<port>/#pair=<base64url-no-padding(JSON)>
   the hash (`history.replaceState`). The native app scans the same QR code
   (or the user pastes the URL).
 * A pending device expires 10 minutes after it was created if nobody used it.
-* On the first successful handshake of a pending device the desktop
-  **rotates its key** (`rekey`, §4), so a photo of the QR code is useless
-  afterwards. The device becomes `paired`.
+* On the first successful handshake of a pending device the device becomes
+  `paired` (it no longer expires) and the desktop **rotates its key** (key
+  rotation, §4): once the phone confirms the new key, the key in the QR
+  code stops working, so a photo of the QR code is useless.
 
 Device records live in `state.json` (`AppData.remote.devices`, no keys);
 keys live in the OS keychain (service `kilat-code`, account
-`remote-device:<id>`), cached in memory.
+`remote-device:<id>`, and `remote-device:<id>:next` while a key rotation is
+under way), cached in memory. Removing a device deletes both.
 
 ## 3. Handshake (plaintext JSON text frames)
 
 `ns`, `nc`, `mac` are standard base64 **with** padding. `||` is byte
 concatenation of: the ASCII label, the 32 raw bytes of `ns`, the 32 raw
-bytes of `nc`. `K` is the device key (32 raw bytes). HMAC = HMAC-SHA256.
+bytes of `nc`. `K` is the device key (32 raw bytes; during a key rotation
+the client uses whichever key it has saved, §4). HMAC = HMAC-SHA256.
 
 1. server → `{"t":"hello","proto":1,"ns":"<32 random bytes>"}`
 2. client → `{"t":"auth","dev":"<device id>","nc":"<32 random bytes>","mac":"<HMAC(K, "kilat/1 auth c" || ns || nc)>","name":"<phone name>","client":"android"|"ios"|"web"}`
 3. server checks the device exists (paired, or pending and not expired) and
-   the mac (constant-time compare). On failure:
+   the mac (constant-time compare) with the device key, or with its next key
+   while a key rotation is under way (§4); the key that matches is `K` for
+   steps 4 and 5. On failure:
    `{"t":"err","code":"unknown_device"|"bad_auth"|"expired"|"busy"}` then close.
 4. server → `{"t":"ok","mac":"<HMAC(K, "kilat/1 auth s" || ns || nc)>"}`.
    The client verifies it (proves it talks to the computer it paired with)
@@ -86,6 +91,30 @@ of `ChaCha20-Poly1305(key, nonce, plaintext)` = ciphertext followed by the
 * Each direction has its own key and its own counter, starting at 0 and
   increasing by 1 per frame. A frame that does not decrypt closes the
   connection (this also rejects replayed or reordered frames).
+
+### Key rotation
+
+A device has its key `K` and, while a rotation is under way, a **next key**
+`K'`. The desktop stores `K'` before the phone learns it and keeps `K`
+working until the phone confirms it saved `K'`, so a connection lost in the
+middle never locks the phone out.
+
+1. First successful handshake of a pending device (with the QR code's key
+   `K`): the desktop creates `K'` (32 random bytes), stores it, marks the
+   device `paired` and sends it in `welcome` as `"rekey"`: **standard base64
+   with padding** of the 32 bytes.
+2. The client saves `K'` as its device key (persistently, replacing `K`),
+   then sends `{"t":"rekeyed"}` (no `id`, no answer). The desktop makes `K'`
+   the device key and deletes `K`.
+3. Handshake with `K` while `K'` waits (the connection dropped before the
+   client saved `K'`): accepted, and `welcome` carries the **same** `rekey`
+   again; the client goes on with step 2.
+4. Handshake with `K'` while it waits (the client saved `K'` but the
+   connection dropped before `rekeyed`): accepted and counts as `rekeyed`;
+   `welcome` has `"rekey": null`.
+
+Once the rotation is done, `K` gets `bad_auth`. A `rekeyed` without a
+`rekey` in this connection's `welcome` is ignored.
 
 ### Test vectors
 
@@ -115,11 +144,12 @@ carry a numeric `id`; the server answers
 
 | Message | When |
 |---|---|
-| `{"t":"welcome","name":"<computer>","version":"0.3.0","os":"windows"\|"macos"\|"linux","rekey":"<base64 32 bytes>"\|null}` | first encrypted frame. When `rekey` is set the client must store it as the device key right away (the server already did). |
+| `{"t":"welcome","name":"<computer>","version":"0.3.0","os":"windows"\|"macos"\|"linux","rekey":"<base64 32 bytes>"\|null}` | first encrypted frame. `rekey` (standard base64 with padding) is set during a key rotation: the client saves it as its device key right away, then sends `rekeyed` (§4). |
 | `{"t":"state", …RemoteState}` | after `welcome`, and again whenever projects, threads (created / deleted / renamed / archived), accounts or settings change (debounced ~300 ms). Replaces everything the client knows. |
 | `{"t":"thread","thread":ThreadMeta}` | a thread's meta changed (status, limit, title…). Insert it if unknown. |
 | `{"t":"alert","threadId","kind":"done"\|"attention"\|"error"\|"limited","message"}` | same as the desktop's alerts |
 | `{"t":"term","th","ev":TermEvent}` | output of the attached thread's terminal; `TermEvent` = `{"type":"reset"}` \| `{"type":"data","data":"…"}` \| `{"type":"exit","code":n\|null}` (exactly the desktop's `TermEvent`) |
+| `{"t":"size","th","cols":n,"rows":n}` | the PTY size of the attached thread: right after each `term` reset (attach, or a new agent process), and whenever it changes for another reason than this connection's `resize` (the desktop view re-fits, another phone resizes, the size is put back after another phone left). Not sent to the connection whose `resize` caused it. See §6. |
 | `{"t":"res",…}` | answer to a request |
 | `{"t":"bye","reason":"revoked"\|"disabled"}` | sent before the server closes because the device was removed or remote control was turned off. The client deletes the device on `revoked`. |
 
@@ -153,6 +183,7 @@ carry a numeric `id`; the server answers
 | `{"t":"wait","id","th","until":ms}` / `{"t":"waitCancel","id","th"}` / `{"t":"continue","id","th"}` / `{"t":"dismissLimit","id","th"}` | the limit choices, same as the desktop commands |
 | `{"t":"newThread","id","projectId","provider","accountId","model","mode"}` | create a thread (same rules as `thread_create`, no worktree); `data` = `ThreadMeta`. The desktop UI shows it too. |
 | `{"t":"ping","id"}` | `data` = `{}`. The client pings every 25 s and reconnects when no answer comes within 10 s. The server closes a connection that sent nothing for 75 s. |
+| `{"t":"rekeyed"}` | the client saved the `rekey` of this connection's `welcome` (§4, key rotation). No `id`, no answer. |
 
 Unknown message types are ignored (forward compatibility).
 
@@ -166,6 +197,13 @@ the size is still the phone's, puts it back. The desktop emits
 `agent-resized` `{threadId, cols, rows}` (Tauri event) after a remote resize;
 the desktop view re-fits itself (sends its own size) when its window gets
 focus or the user types in it. Last writer wins.
+
+The server tells every connection showing the thread its PTY size with
+`size` (§5): after the `term` reset of an attach or of a new agent process,
+and whenever the size changes because of someone else (the desktop view
+re-fitting, another phone, a size put back). The phone shows a "fit to
+phone" action when the PTY size differs from its own; tapping it sends
+`resize`.
 
 ## 7. Web app files
 
@@ -183,8 +221,10 @@ sent with `Cache-Control: no-store`; every response carries
   every connection.
 * Anyone with a paired device can type into the agents (which can run
   commands), so pairing needs physical access to the unlocked computer
-  (the QR code), keys rotate on first use, and devices can be removed at any
-  time (open connections of a removed device close immediately).
+  (the QR code), the QR code's key is replaced on first use (it stops
+  working once the phone confirms the new key, §4), and devices can be
+  removed at any time (open connections of a removed device close
+  immediately).
 * The web app page itself comes over plain HTTP: an active attacker on the
   same network could tamper with it. The native app (code inside the app) and
   Tailscale (encrypted network) avoid that; the docs say so.

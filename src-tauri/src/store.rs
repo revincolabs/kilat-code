@@ -228,6 +228,39 @@ pub struct Thread {
     pub segments: Vec<Segment>,
 }
 
+/// A phone paired (or being paired) with Kilat Remote. Its key lives in the
+/// OS keychain (`remote-device:<id>`), never here.
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RemoteDeviceRec {
+    /// 16 hex chars
+    pub id: String,
+    pub name: String,
+    /// "android" | "ios" | "web" | "" (not connected yet)
+    pub client: String,
+    /// false: pending (QR code shown, not used yet)
+    pub paired: bool,
+    pub created_at: i64,
+    pub last_seen: Option<i64>,
+}
+
+pub const REMOTE_DEFAULT_PORT: u16 = 47420;
+
+/// Kilat Remote (phone remote control), see remote/PROTOCOL.md.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RemoteConfig {
+    pub enabled: bool,
+    pub port: u16,
+    pub devices: Vec<RemoteDeviceRec>,
+}
+
+impl Default for RemoteConfig {
+    fn default() -> Self {
+        Self { enabled: false, port: REMOTE_DEFAULT_PORT, devices: vec![] }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppData {
@@ -235,6 +268,7 @@ pub struct AppData {
     pub accounts: Vec<Account>,
     pub settings: Settings,
     pub threads: Vec<ThreadMeta>,
+    pub remote: RemoteConfig,
 }
 
 pub const CLAUDE_DEFAULT: &str = "claude-default";
@@ -528,6 +562,21 @@ mod tests {
         assert_eq!(s.font_size, 15);
         assert!(s.notify && s.sound && s.claude_chrome);
         assert_eq!(s.continue_prompt, DEFAULT_CONTINUE);
+    }
+
+    #[test]
+    fn state_without_remote_loads() {
+        let d: AppData = serde_json::from_str(r#"{"projects":[],"threads":[],"settings":{"fontSize":14}}"#).unwrap();
+        assert!(!d.remote.enabled);
+        assert_eq!(d.remote.port, REMOTE_DEFAULT_PORT);
+        assert!(d.remote.devices.is_empty());
+        let d: AppData = serde_json::from_str(r#"{"remote":{"enabled":true,"devices":[{"id":"ab","paired":true}]}}"#).unwrap();
+        assert!(d.remote.enabled);
+        assert_eq!(d.remote.port, REMOTE_DEFAULT_PORT);
+        assert_eq!(d.remote.devices[0].id, "ab");
+        assert!(d.remote.devices[0].paired && d.remote.devices[0].last_seen.is_none());
+        let json = serde_json::to_string(&d.remote).unwrap();
+        assert!(json.contains("\"createdAt\"") && json.contains("\"lastSeen\""));
     }
 
     #[test]

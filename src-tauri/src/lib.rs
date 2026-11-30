@@ -8,6 +8,7 @@ mod fsops;
 mod gitctx;
 mod gitops;
 mod pty;
+mod remote;
 mod store;
 mod usage;
 mod util;
@@ -28,6 +29,7 @@ pub struct AppState {
     pub store: Arc<Store>,
     pub pty: Arc<pty::PtyManager>,
     pub agents: Arc<AgentManager>,
+    pub remote: Arc<remote::RemoteService>,
 }
 
 type S<'a> = State<'a, AppState>;
@@ -136,30 +138,34 @@ fn project_set_github(st: S, id: String, account_id: Option<String>) -> CmdResul
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NewThread {
-    project_id: String,
+pub(crate) struct NewThread {
+    pub project_id: String,
     #[serde(default)]
-    worktree: bool,
+    pub worktree: bool,
     #[serde(default)]
-    provider: String,
+    pub provider: String,
     #[serde(default)]
-    account_id: String,
+    pub account_id: String,
     #[serde(default)]
-    model: String,
+    pub model: String,
     #[serde(default)]
-    mode: String,
+    pub mode: String,
 }
 
 #[tauri::command]
 fn thread_create(st: S, req: NewThread) -> CmdResult<ThreadMeta> {
-    let project = st.store.project(&req.project_id).ok_or(crate::i18n::tr("Project tidak ditemukan", "Project not found"))?;
+    create_thread(&st.store, req)
+}
+
+/// A new thread (agent not started). Also used by Kilat Remote.
+pub(crate) fn create_thread(store: &Store, req: NewThread) -> CmdResult<ThreadMeta> {
+    let project = store.project(&req.project_id).ok_or(crate::i18n::tr("Project tidak ditemukan", "Project not found"))?;
     let id = util::new_id();
     let mut cwd = project.path.clone();
     let mut branch = None;
     if req.worktree {
         let name = format!("kilat/{}", &id[..6]);
-        let dest = st
-            .store
+        let dest = store
             .dir
             .join("worktrees")
             .join(format!("{}-{}", project.name.replace(' ', "-"), &id[..6]));
@@ -188,7 +194,7 @@ fn thread_create(st: S, req: NewThread) -> CmdResult<ThreadMeta> {
         updated_at: now_ms(),
         ..Default::default()
     };
-    st.store.insert_thread(Thread {
+    store.insert_thread(Thread {
         meta: meta.clone(),
         ..Default::default()
     });
@@ -364,7 +370,10 @@ fn agent_write(st: S, thread_id: String, data: String) -> CmdResult<()> {
 
 #[tauri::command]
 fn agent_resize(st: S, thread_id: String, cols: u16, rows: u16) {
-    st.agents.resize(&thread_id, cols, rows);
+    if st.agents.resize(&thread_id, cols, rows) {
+        // Kilat Remote phones showing this thread learn the new size.
+        st.remote.size_changed(&thread_id);
+    }
 }
 
 #[tauri::command]
@@ -411,6 +420,43 @@ fn agent_dismiss_limit(st: S, thread_id: String) {
 #[tauri::command]
 fn codex_models() -> Vec<Value> {
     agents::codex::models()
+}
+
+// ----------------------------------------------------------- Kilat Remote
+// Phone remote control (remote/PROTOCOL.md). Keychain and socket work: off
+// the main thread.
+
+#[tauri::command]
+async fn remote_status(st: S<'_>) -> CmdResult<remote::RemoteStatus> {
+    let r = st.remote.clone();
+    tauri::async_runtime::spawn_blocking(move || r.status()).await.es()
+}
+
+/// Turn remote control on / off or change its port. A port that can't be
+/// used is reported in `error` (with `running: false`).
+#[tauri::command]
+async fn remote_set(st: S<'_>, enabled: bool, port: u16) -> CmdResult<remote::RemoteStatus> {
+    let r = st.remote.clone();
+    tauri::async_runtime::spawn_blocking(move || r.set(enabled, port)).await.es()
+}
+
+/// "Connect a phone": turns remote control on, returns the QR code.
+#[tauri::command]
+async fn remote_pair(st: S<'_>) -> CmdResult<remote::PairInfo> {
+    let r = st.remote.clone();
+    tauri::async_runtime::spawn_blocking(move || r.pair()).await.es()?
+}
+
+#[tauri::command]
+async fn remote_revoke(st: S<'_>, id: String) -> CmdResult<remote::RemoteStatus> {
+    let r = st.remote.clone();
+    tauri::async_runtime::spawn_blocking(move || r.revoke(&id)).await.es()
+}
+
+#[tauri::command]
+async fn remote_rename(st: S<'_>, id: String, name: String) -> CmdResult<remote::RemoteStatus> {
+    let r = st.remote.clone();
+    tauri::async_runtime::spawn_blocking(move || r.rename(&id, &name)).await.es()?
 }
 
 // --------------------------------------------------------------- accounts
@@ -604,7 +650,9 @@ pub fn run() {
             gitctx::install_shims(&store);
             let pty = Arc::new(pty::PtyManager::new(app.handle().clone(), store.clone()));
             let agents = AgentManager::new(app.handle().clone(), store.clone());
-            app.manage(AppState { store: store.clone(), pty, agents });
+            let remote = remote::RemoteService::new(app.handle().clone(), store.clone(), agents.clone());
+            app.manage(AppState { store: store.clone(), pty, agents, remote: remote.clone() });
+            remote.start_if_enabled();
             // Find out which email / plan each account belongs to.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -646,6 +694,11 @@ pub fn run() {
             agent_continue,
             agent_dismiss_limit,
             codex_models,
+            remote_status,
+            remote_set,
+            remote_pair,
+            remote_revoke,
+            remote_rename,
             account_add,
             account_update,
             account_remove,
@@ -670,6 +723,7 @@ pub fn run() {
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             if let Some(st) = handle.try_state::<AppState>() {
+                st.remote.shutdown();
                 st.agents.shutdown();
                 st.pty.kill_all();
             }
