@@ -107,15 +107,18 @@
       // Shift+Enter: new line in the prompt (both CLIs read Enter alone as "send").
       if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
+        refitIfStale();
         api.agentWrite(tid, thread.provider === "codex" ? "\n" : "\x1b\r").catch(() => {});
         return false;
       }
       return true;
     });
     const sub = term.onData((d) => {
-      refitIfStale();
       api.agentWrite(tid, d).catch(() => {});
     });
+    // Only a real keystroke takes the size back from a phone: onData also
+    // carries the terminal's own reports (focus in/out, cursor position…).
+    const keys = term.onKey(() => refitIfStale());
     // PROTOCOL.md §6: last writer wins; the phone tells us when it resized.
     const unlisten = listen<{ threadId: string; cols: number; rows: number }>("agent-resized", (e) => {
       if (e.payload.threadId !== tid || !term) return;
@@ -133,11 +136,19 @@
         term.write(`\x1b[31m${errMsg(e)}\x1b[0m\r\n`);
       }
     });
-    const ro = new ResizeObserver(() => doFit());
+    // While a phone has the size, a layout change here (a banner, the window)
+    // only re-fits this view; the size goes back on focus or a keystroke.
+    const ro = new ResizeObserver(() => {
+      if (!stale) return doFit();
+      try {
+        if (el.offsetParent !== null) fit.fit();
+      } catch {}
+    });
     ro.observe(el);
     return () => {
       ro.disconnect();
       sub.dispose();
+      keys.dispose();
       unlisten.then((f) => f()).catch(() => {});
       window.removeEventListener("focus", refitIfStale);
       if (viewId != null) api.agentDetach(tid, viewId).catch(() => {});

@@ -74,7 +74,7 @@ export const en: Dict = {
     howTitle: "Connect to your computer",
     steps: [
       "Open Kilat Code on the computer.",
-      "Go to Accounts & Settings → Remote, turn Remote on, then click Connect a phone.",
+      "Go to Accounts & Settings → Phone / Remote, turn remote control on, then click Connect a phone.",
       "Scan its QR code, or copy its link here.",
     ],
     scan: "Scan the QR code",

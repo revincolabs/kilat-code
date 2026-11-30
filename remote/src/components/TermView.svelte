@@ -196,10 +196,12 @@
     try {
       foreign = false;
       refit();
-      await request(dev, { t: "start", th, cols: term.cols, rows: term.rows }, 30_000);
+      // the view may close while the agent starts (term is null then)
+      const { cols, rows } = term;
+      await request(dev, { t: "start", th, cols, rows }, 30_000);
       live = true;
-      lastSize = `${term.cols}x${term.rows}`;
-      pty = { cols: term.cols, rows: term.rows };
+      lastSize = `${cols}x${rows}`;
+      pty = { cols, rows };
     } catch (e) {
       fail(e);
     } finally {
