@@ -12,6 +12,7 @@
   import { fmtIn, fmtReset, providerLabel } from "../lib/format";
   import { dotClass, statusKey } from "../lib/status";
   import { isMobile } from "../lib/device";
+  import { twoTap } from "../lib/twotap.svelte";
   import { t } from "../lib/i18n/index.svelte";
 
   let { dev, th }: { dev: string; th: string } = $props();
@@ -79,11 +80,18 @@
     }
   }
 
+  const confirmStop = twoTap();
+
   function menuStartStop() {
-    closeSheet();
-    if (running) {
-      if (confirm(t().thread.confirmStop)) tv?.stop();
-    } else tv?.start();
+    if (!running) {
+      closeSheet();
+      tv?.start();
+      return;
+    }
+    confirmStop.tap("stop", () => {
+      closeSheet();
+      tv?.stop();
+    });
   }
 </script>
 
@@ -174,8 +182,13 @@
 {:else if thread && app.sheet === "menu"}
   <Sheet title={thread.title}>
     <div class="menu">
-      <button class="item" disabled={!online} onclick={menuStartStop}>
-        <Icon name={running ? "stop" : "play"} />{running ? t().thread.stop : t().thread.start}
+      <button class="item" class:armed={confirmStop.armed === "stop"} disabled={!online} onclick={menuStartStop}>
+        <Icon name={running ? "stop" : "play"} />
+        {#if confirmStop.armed === "stop"}
+          <span class="grow">{t().thread.stopAgain}</span><span class="note">{t().thread.stopNote}</span>
+        {:else}
+          {running ? t().thread.stop : t().thread.start}
+        {/if}
       </button>
       <button class="item" disabled={!online} onclick={() => openSheet("switch")}>
         <Icon name="swap" />{t().thread.switchAccount}
@@ -336,6 +349,17 @@
   }
   .item.font {
     padding-right: 8px;
+  }
+  .item.armed,
+  .item.armed :global(svg) {
+    color: var(--err);
+  }
+  .item .grow {
+    text-align: left;
+  }
+  .item .note {
+    font-size: 12.5px;
+    color: var(--muted);
   }
   .item :global(svg) {
     color: var(--fg-2);

@@ -14,7 +14,6 @@
 
   async function pick(a: RemoteAccount) {
     if (a.id === thread.accountId) return closeSheet();
-    if (thread.status === "running" && !confirm(t().switcher.confirmRunning)) return;
     const sameProvider = a.provider === thread.provider;
     busy = a.id;
     try {
@@ -47,6 +46,9 @@
 </script>
 
 <Sheet title={t().switcher.title}>
+  {#if thread.status === "running"}
+    <p class="warn"><Icon name="alert" size={16} />{t().switcher.runningNote}</p>
+  {/if}
   {#each ["claude", "codex"] as const as p (p)}
     {@const list = accounts.filter((a) => a.provider === p)}
     {#if list.length}
@@ -69,6 +71,21 @@
 </Sheet>
 
 <style>
+  .warn {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 4px 0 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: var(--warn-soft);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .warn :global(svg) {
+    color: var(--warn);
+    margin-top: 2px;
+  }
   h3 {
     margin: 14px 0 8px;
     font-weight: 500;

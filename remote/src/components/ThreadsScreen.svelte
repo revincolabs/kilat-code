@@ -6,6 +6,7 @@
   import { app, back, computer, forget, navigate, openSheet, openThread, session } from "../lib/store.svelte";
   import { ago, providerLabel } from "../lib/format";
   import { dotClass, statusKey } from "../lib/status";
+  import { twoTap } from "../lib/twotap.svelte";
   import { t } from "../lib/i18n/index.svelte";
   import type { ThreadMeta } from "../lib/types";
 
@@ -17,6 +18,10 @@
   const name = $derived(s?.welcome?.name ?? computer(dev)?.name ?? "");
   const multi = $derived(app.computers.length > 1);
   let menu = $state(false);
+  const forgetTap = twoTap();
+  $effect(() => {
+    if (!menu) forgetTap.reset();
+  });
 
   /** per project: pinned first, then the latest; archived hidden */
   const groups = $derived.by(() => {
@@ -72,10 +77,18 @@
             <button
               class="ghost danger"
               role="menuitem"
-              onclick={() => {
-                if (confirm(t().computers.confirmRemove(name))) forget(dev);
-              }}><Icon name="trash" />{t().conn.forget}</button
-            >
+              onclick={(e) => {
+                // the first tap arms it: keep the menu open for the second
+                if (forgetTap.armed !== "forget") e.stopPropagation();
+                forgetTap.tap("forget", () => forget(dev));
+              }}
+              ><Icon name="trash" />
+              {#if forgetTap.armed === "forget"}
+                <span class="two"><b>{t().computers.forgetAgain}</b><span>{t().computers.forgetNote}</span></span>
+              {:else}
+                {t().conn.forget}
+              {/if}
+            </button>
           </div>
         {/if}
       </div>
@@ -264,6 +277,7 @@
     top: 46px;
     z-index: 30;
     min-width: 240px;
+    max-width: min(300px, calc(100vw - 24px));
     padding: 6px;
     display: flex;
     flex-direction: column;
@@ -279,5 +293,20 @@
   }
   .menu button.danger {
     color: var(--err);
+  }
+  .two {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0;
+    white-space: normal;
+    text-align: left;
+  }
+  .two b {
+    font-weight: 600;
+  }
+  .two span {
+    font-size: 12.5px;
+    color: var(--muted);
   }
 </style>

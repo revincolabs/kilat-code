@@ -3,6 +3,7 @@
   import Icon from "./Icon.svelte";
   import { app, forget, navigate } from "../lib/store.svelte";
   import { t } from "../lib/i18n/index.svelte";
+  import { twoTap } from "../lib/twotap.svelte";
   import type { Computer } from "../lib/pairing";
 
   function state(c: Computer): { cls: string; text: string } {
@@ -20,9 +21,8 @@
     return app.sessions[c.dev]?.state?.threads.filter((x) => !x.archived).length ?? 0;
   }
 
-  function remove(c: Computer) {
-    if (confirm(t().computers.confirmRemove(c.name))) forget(c.dev);
-  }
+  // the trash button arms "forget"; the second tap (on it or the strip) forgets
+  const removeTap = twoTap();
 </script>
 
 <div class="screen">
@@ -41,8 +41,16 @@
             </span>
             <Icon name="chevronRight" size={18} />
           </button>
-          <button class="ghost icon del" aria-label={t().computers.remove} onclick={() => remove(c)}><Icon name="trash" size={18} /></button>
+          <button class="ghost icon del" class:armed={removeTap.armed === c.dev} aria-label={t().computers.remove} onclick={() => removeTap.tap(c.dev, () => forget(c.dev))}
+            ><Icon name="trash" size={18} /></button
+          >
         </li>
+        {#if removeTap.armed === c.dev}
+          <li class="arm">
+            <p>{t().computers.forgetNote}</p>
+            <button class="small danger" onclick={() => removeTap.tap(c.dev, () => forget(c.dev))}>{t().computers.forgetAgain}</button>
+          </li>
+        {/if}
       {/each}
     </ul>
     <button class="wide add" onclick={() => navigate({ screen: "pair" })}><Icon name="plus" size={18} />{t().computers.add}</button>
@@ -127,6 +135,27 @@
   .del {
     align-self: center;
     color: var(--muted);
+  }
+  .del.armed {
+    color: var(--err);
+  }
+  .arm {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin: -2px 0 6px;
+    padding: 10px 14px 12px;
+    border-radius: var(--radius);
+    background: var(--err-soft);
+  }
+  .arm p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--fg-2);
+    line-height: 1.45;
+  }
+  .arm button {
+    background: var(--bg-3);
   }
   .add {
     min-height: 48px;
