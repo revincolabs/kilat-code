@@ -342,14 +342,13 @@ export function closeSheet() {
 /** After pairing from the pair screen: show the new computer's threads. */
 export function showPaired(dev: string) {
   const cur = navState();
-  if (app.computers.length > 1) {
-    if (cur && cur.depth > 0 && app.view.screen === "pair") {
-      // [computers, pair] -> [computers, threads]
-      put({ kr: { screen: "threads", dev }, depth: cur.depth }, true);
-    } else {
-      resetTo({ screen: "computers" });
-      navigate({ screen: "threads", dev });
-    }
+  if (app.computers.length > 2 && cur && cur.depth > 0 && app.view.screen === "pair") {
+    // the computers list is the root already: [computers, …, pair] -> [computers, …, threads]
+    put({ kr: { screen: "threads", dev }, depth: cur.depth }, true);
+  } else if (app.computers.length > 1) {
+    // the second computer: the computers list becomes the root
+    resetTo({ screen: "computers" });
+    navigate({ screen: "threads", dev });
   } else resetTo({ screen: "threads", dev });
 }
 

@@ -74,6 +74,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # crypto test vectors + the app's connection against the dev mock server
+      - name: Remote app tests
+        run: pnpm test:remote
+
       - name: Generate the Android project and icons
         run: |
           pnpm tauri android init --ci

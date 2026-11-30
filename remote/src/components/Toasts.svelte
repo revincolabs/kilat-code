@@ -4,7 +4,8 @@
   import { t } from "../lib/i18n/index.svelte";
 </script>
 
-<div class="toasts" aria-live="polite">
+<!-- lists: at the bottom; a thread (key bar + input at the bottom): under the header -->
+<div class="toasts" class:bottom={app.view.screen !== "thread"} aria-live="polite">
   {#each app.toasts as x (x.id)}
     <div class="toast {x.tone}">
       <span class="dot" class:ok={x.tone === "ok"} class:warn={x.tone === "warn"} class:err={x.tone === "err"}></span>
@@ -38,6 +39,11 @@
     align-items: center;
     gap: 8px;
     pointer-events: none;
+  }
+  .toasts.bottom {
+    top: auto;
+    bottom: calc(14px + var(--kb-safe-b, var(--safe-b)));
+    flex-direction: column-reverse;
   }
   .toast {
     pointer-events: auto;

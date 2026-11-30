@@ -22,6 +22,8 @@ class MainActivity : TauriActivity() {
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
     )
     super.onCreate(savedInstanceState)
+    // still how an edge-to-edge window gets the keyboard's insets dispatched
+    @Suppress("DEPRECATION")
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     val content = findViewById<View>(android.R.id.content)
     content.setBackgroundColor(Color.rgb(15, 15, 14))
