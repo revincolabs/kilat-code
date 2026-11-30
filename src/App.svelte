@@ -14,12 +14,15 @@
   import QuickOpen from "./components/QuickOpen.svelte";
   import { modKey } from "./lib/platform";
   import { startUpdateChecks } from "./lib/updater.svelte";
+  import { initRemote } from "./lib/remote.svelte";
 
   let rightWidth = $state(520);
   let termHeight = $state(260);
 
   onMount(() => {
-    init().catch(fail);
+    init()
+      .then(initRemote)
+      .catch(fail);
     if (!import.meta.env.DEV) startUpdateChecks();
     const onKey = (e: KeyboardEvent) => {
       if (modKey(e) && e.key === "`") {

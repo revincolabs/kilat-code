@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
   import { Terminal } from "@xterm/xterm";
   import { FitAddon } from "@xterm/addon-fit";
   import { api, errMsg, type TermEvent, type ThreadMeta } from "../lib/api";
@@ -23,13 +24,24 @@
   let viewId: number | null = null;
   let starting = $state(false);
   const ended = $derived(!!app.exited[tid]);
+  /**
+   * A phone (Kilat Remote) resized the shared terminal to its own size, so the
+   * agent draws for the phone. The view takes its size back on window focus,
+   * on the next keystroke, or when the user clicks the notice.
+   */
+  let stale = $state(false);
 
   function doFit() {
     if (!el || el.offsetParent === null) return; // hidden
     try {
       fit.fit();
       api.agentResize(tid, term.cols, term.rows).catch(() => {});
+      stale = false;
     } catch {}
+  }
+
+  function refitIfStale() {
+    if (stale) doFit();
   }
 
   function onEvent(ev: TermEvent) {
@@ -101,8 +113,15 @@
       return true;
     });
     const sub = term.onData((d) => {
+      refitIfStale();
       api.agentWrite(tid, d).catch(() => {});
     });
+    // PROTOCOL.md §6: last writer wins; the phone tells us when it resized.
+    const unlisten = listen<{ threadId: string; cols: number; rows: number }>("agent-resized", (e) => {
+      if (e.payload.threadId !== tid || !term) return;
+      stale = e.payload.cols !== term.cols || e.payload.rows !== term.rows;
+    });
+    window.addEventListener("focus", refitIfStale);
     requestAnimationFrame(async () => {
       doFit();
       try {
@@ -119,6 +138,8 @@
     return () => {
       ro.disconnect();
       sub.dispose();
+      unlisten.then((f) => f()).catch(() => {});
+      window.removeEventListener("focus", refitIfStale);
       if (viewId != null) api.agentDetach(tid, viewId).catch(() => {});
       term.dispose();
     };
@@ -135,6 +156,15 @@
 
 <div class="wrap">
   <div class="term" bind:this={el}></div>
+  {#if stale}
+    <button
+      class="phone-size"
+      onclick={() => {
+        doFit();
+        term?.focus();
+      }}><Icon name="phone" size={12} />{tr().terminal.phoneSized}</button
+    >
+  {/if}
   {#if ended}
     <div class="ended">
       <span class="dot"></span>
@@ -160,6 +190,20 @@
   }
   .term :global(.xterm-viewport) {
     background: transparent !important;
+  }
+  .phone-size {
+    position: absolute;
+    top: 8px;
+    right: 16px;
+    min-height: 24px;
+    padding: 0 10px;
+    gap: 6px;
+    background: var(--bg-2);
+    color: var(--fg-2);
+    font-size: 11.5px;
+  }
+  .phone-size:hover:not(:disabled) {
+    color: var(--fg);
   }
   .ended {
     position: absolute;

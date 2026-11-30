@@ -237,6 +237,63 @@ Selain terminal agent, ada panel terminal di bawah: Git Bash di Windows, shell b
 
 Saat jendela Kilat tidak aktif, kamu mendapat notifikasi sistem (dan suara, kalau diaktifkan) ketika agent **selesai**, **butuh izin**, atau **kena limit**. Kalau Kilat aktif tapi kamu sedang di thread lain, muncul toast kecil.
 
+## Remote control dari HP
+
+Pantau dan kendalikan agent dari HP: lihat terminal tiap thread, kirim prompt, setujui izin, jalankan atau hentikan agent, dan pilih tindakan saat akun kena limit. Tidak ada server Kilat di tengahnya: HP terhubung langsung ke komputermu, dan semua isinya terenkripsi end-to-end.
+
+Di HP, Kilat Remote bisa dibuka di browser (tanpa instal apa pun) atau lewat aplikasi Kilat Remote untuk Android dan iPhone. Fungsinya sama.
+
+### Menyalakan
+
+Buka **Akun & Pengaturan → HP / Remote** lalu nyalakan **Remote control dari HP**. Kilat mulai menerima sambungan di port `47420` dan menampilkan alamat komputer di jaringan (alamat Tailscale ditandai). Kalau port itu sudah dipakai program lain, muncul pesan merah; isi port lain di kolom **Port**.
+
+Selama remote control menyala, status bar bawah menampilkan ikon HP beserta jumlah HP yang sedang terhubung. Klik ikonnya untuk membuka tab ini. Mematikan remote control langsung memutus semua HP.
+
+### Menghubungkan HP
+
+1. Klik **Hubungkan HP**. Muncul QR sekali pakai yang berlaku 10 menit (remote control ikut menyala kalau masih mati).
+2. Scan QR dengan kamera HP. Kilat Remote terbuka di browser dan langsung tersambung. Kalau memakai aplikasi Kilat Remote, scan dari aplikasinya, atau klik **Salin link** lalu tempel link-nya di aplikasi.
+3. Begitu HP tersambung, QR diganti dengan nama HP-nya, dan muncul pemberitahuan *"… terhubung"*. Nama HP bisa diganti di daftar **HP yang dipasangkan**.
+
+HP yang sudah dipasangkan tersambung lagi sendiri setiap kali kamu membuka Kilat Remote, selama remote control menyala.
+
+<Note>
+**Ukuran terminal:** agent punya satu terminal yang dipakai bersama oleh komputer dan HP. Saat thread dibuka di HP, terminalnya mengikuti lebar HP, dan di komputer muncul tanda **Ukuran mengikuti HP**. Begitu kamu kembali ke jendela Kilat atau mulai mengetik di sana, ukurannya kembali ke komputer.
+</Note>
+
+### Aplikasi Android
+
+1. Di HP, unduh [`KilatRemote_android.apk`](https://github.com/revincolabs/kilat-code/releases/latest/download/KilatRemote_android.apk).
+2. Buka file-nya. Android meminta izin memasang aplikasi dari sumber tidak dikenal untuk browser atau pengelola file yang kamu pakai (**Install unknown apps**): izinkan, lalu kembali dan pilih **Install**.
+3. Kalau Play Protect memperingatkan karena aplikasinya tidak berasal dari Play Store, pilih **More details → Install anyway**.
+
+Buka Kilat Remote, lalu scan QR dari komputer.
+
+### iPhone
+
+- **Tanpa instal (paling mudah):** scan QR dengan aplikasi Kamera, lalu buka link-nya di Safari. Supaya mudah dibuka lagi, tambahkan ke layar utama lewat **Bagikan → Tambah ke Layar Utama**. Kilat Remote di layar utama punya penyimpanan sendiri, jadi pasangkan sekali lagi di sana: klik **Salin link** di komputer, kirim link-nya ke iPhone, lalu tempel di Kilat Remote.
+- **Aplikasi:** [`KilatRemote_ios.ipa`](https://github.com/revincolabs/kilat-code/releases/latest/download/KilatRemote_ios.ipa) belum ditandatangani Apple dan tidak ada di App Store. Pasang dengan sideload memakai Apple ID-mu lewat **AltStore**, **SideStore**, atau **Sideloadly**. Dengan Apple ID gratis, aplikasi sideload harus ditandatangani ulang tiap 7 hari (AltStore dan SideStore bisa melakukannya otomatis).
+
+### Dari luar rumah (Tailscale)
+
+Di Wi-Fi yang sama, HP langsung menemukan komputer. Dari jaringan lain (data seluler, Wi-Fi kantor), pasang [Tailscale](https://tailscale.com) di komputer dan HP, lalu login dengan akun Tailscale yang sama. Alamat Tailscale komputer (`100.x.x.x`) otomatis masuk ke QR, jadi HP tetap bisa tersambung dari mana saja. Pasang Tailscale sebelum menghubungkan HP; kalau baru dipasang belakangan, hubungkan HP sekali lagi supaya alamatnya ikut tersimpan.
+
+Kilat tidak membuka port ke internet. Jangan meneruskan port `47420` di router; pakai Tailscale.
+
+### Windows Firewall
+
+Saat remote control pertama kali menyala, Windows bisa bertanya apakah Kilat Code boleh menerima sambungan. Centang **Private networks**, lalu klik **Allow**. Kalau terlanjur ditolak: **Windows Security → Firewall & network protection → Allow an app through firewall**, lalu centang Kilat Code di kolom **Private**.
+
+Pastikan juga jaringan Wi-Fi-mu berprofil *Private* di Windows (**Settings → Network & internet → Wi-Fi →** nama jaringan → **Private network**). Di jaringan *Public*, Windows menolak sambungan dari HP.
+
+### Keamanan
+
+- Remote control mati sampai kamu menyalakannya. Hanya HP yang dipasangkan lewat QR di layar komputer ini yang bisa masuk.
+- Semua isi (terminal, ketikan, daftar thread) terenkripsi end-to-end dengan kunci khusus untuk tiap HP. Kunci disimpan di penyimpan rahasia sistem, sama seperti token akun.
+- QR hanya bisa dipakai sekali dan berlaku 10 menit. Saat HP tersambung pertama kali, kuncinya langsung diganti, jadi foto QR tidak berguna lagi.
+- Siapa pun yang memegang HP yang sudah dipasangkan bisa mengetik ke agent, dan agent bisa menjalankan perintah di komputermu. Kunci HP dengan PIN atau sidik jari. Kalau HP hilang atau tidak dipakai lagi, hapus di daftar **HP yang dipasangkan**: sambungannya langsung diputus.
+- Versi browser memuat halamannya lewat HTTP biasa dari komputermu, jadi di jaringan yang tidak kamu percaya (misalnya Wi-Fi publik) orang lain di jaringan itu bisa mengubah halaman tersebut. Di jaringan seperti itu, pakai aplikasi Kilat Remote (kodenya ada di dalam aplikasi) atau Tailscale (jaringannya sendiri terenkripsi).
+
 ## Pengaturan
 
 | Setelan | Fungsi |
@@ -262,6 +319,7 @@ Saat jendela Kilat tidak aktif, kamu mendapat notifikasi sistem (dan suara, kala
 ## Data dan privasi
 
 - Kilat **tidak punya server**. Tidak ada akun Kilat, tidak ada telemetri.
+- [Remote control dari HP](#remote-control-dari-hp) mati secara bawaan. Kalau dinyalakan, HP terhubung langsung ke komputermu (Wi-Fi yang sama atau Tailscale), terenkripsi end-to-end. Daftar HP ada di data aplikasi, kuncinya di penyimpan rahasia sistem.
 - Token Claude dan API key disimpan di **penyimpan rahasia sistem**, bukan di file biasa: Credential Manager (Windows), Keychain (macOS), atau Secret Service seperti GNOME Keyring / KWallet (Linux).
 - Data aplikasi (project, daftar akun tanpa rahasia, thread, pengaturan) ada di `%APPDATA%\dev.kilat.code` (Windows), `~/Library/Application Support/dev.kilat.code` (macOS), atau `~/.local/share/dev.kilat.code` (Linux).
 - Percakapan disimpan oleh CLI masing-masing di `~/.claude` dan `~/.codex`, persis seperti tanpa Kilat. File oper konteks Claude ↔ ChatGPT ada di folder `handoff` di data Kilat.
@@ -273,6 +331,7 @@ Saat jendela Kilat tidak aktif, kamu mendapat notifikasi sistem (dan suara, kala
 - **Claude:** Kilat menambahkan file setelan lewat `--settings` berisi hook `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure`, `Notification` dan statusline. Hook-hook itu memanggil `kilat.exe --kilat-hook`, proses kecil yang meneruskan datanya ke Kilat lewat socket lokal `127.0.0.1` dengan kunci acak, lalu langsung keluar.
 - **Codex:** Kilat membaca file sesi (rollout) yang ditulis Codex untuk mengetahui id sesi, status kerja, pemakaian, dan limit. Codex dijalankan dengan `--no-daemon` supaya setiap akun benar-benar memakai login-nya sendiri.
 - **Akun:** akun Claude dibedakan lewat `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`; akun ChatGPT lewat `CODEX_HOME` masing-masing.
+- **Remote control:** selama menyala, Kilat menjalankan server kecil (HTTP + WebSocket) di port `47420` yang menyajikan Kilat Remote dan meneruskan terminal agent ke HP. HP membuktikan dirinya dengan kunci dari QR (HMAC-SHA256), lalu setiap pesan dienkripsi ChaCha20-Poly1305 dengan kunci sesi terpisah untuk tiap arah.
 
 ## Pemecahan masalah
 
@@ -299,6 +358,13 @@ Angkanya muncul setelah agent mengirim permintaan pertama. Kalau kamu punya `sta
 ### Tampilan terminal berantakan setelah pindah thread
 
 Ubah ukuran jendela sedikit atau klik tombol mulai ulang (panah melingkar) di bar atas terminal. Agent akan menggambar ulang layarnya.
+
+### HP tidak bisa tersambung
+
+- Pastikan remote control menyala dan tab **HP / Remote** menampilkan *Aktif di port …* tanpa pesan merah.
+- HP dan komputer harus di Wi-Fi yang sama, atau keduanya tersambung ke Tailscale. Wi-Fi tamu dan sebagian router (fitur *AP isolation* / *client isolation*) memisahkan perangkat satu sama lain.
+- Di Windows, cek izin firewall dan profil jaringan *Private* (lihat [Windows Firewall](#windows-firewall)).
+- QR kedaluwarsa setelah 10 menit atau setelah dipakai. Klik **Buat QR baru**.
 
 ## Menghapus Kilat
 

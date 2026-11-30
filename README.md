@@ -13,6 +13,7 @@
 - **Many accounts, no signing in again.** Add each Claude, ChatGPT, and GitHub account once, then switch from a dropdown above the terminal.
 - **Many agents at once.** Run several threads in parallel, optionally each in its own git worktree, and see which ones are working, ready, or waiting for you.
 - **Quota at a glance.** 5-hour and 7-day usage with reset times, in the status line and the account list.
+- **Remote control from your phone.** Pair a phone with a QR code to watch the terminals, send prompts, approve permissions, and handle limits away from your desk.
 - **Around the agents.** A file editor, diffs, commit, push, branches, and pull requests, with a GitHub account chosen per project.
 - **Your setup keeps working.** Skills, plugins, MCP servers, and hooks you installed in Claude Code and Codex apply to every account.
 - **Light and local.** Built with Tauri and Rust (about 3 MB on Windows). No Kilat servers, no telemetry; tokens stay in your system's secret store.
@@ -45,9 +46,17 @@ Kilat checks for updates by itself and offers them in the status bar. Windows is
 
 The [documentation](https://kilat.revincolabs.com/en/docs) covers everything else: switching accounts and providers, what happens at a limit, permission modes, settings, and troubleshooting.
 
+## Remote control from your phone
+
+Open **Accounts & Settings → Phone / Remote**, click **Connect a phone**, and scan the QR code with your phone's camera. Kilat Remote opens in the phone's browser, nothing to install: watch each agent's terminal, send prompts, approve permissions, and choose what happens at a limit.
+
+There's no cloud service in between. The phone connects straight to your computer on the same Wi-Fi, or from anywhere through [Tailscale](https://tailscale.com), and everything is end-to-end encrypted with a key for each phone. On Windows, allow Kilat on private networks when the firewall asks.
+
+Prefer an app? Install [`KilatRemote_android.apk`](https://github.com/revincolabs/kilat-code/releases/latest/download/KilatRemote_android.apk) on Android, or sideload [`KilatRemote_ios.ipa`](https://github.com/revincolabs/kilat-code/releases/latest/download/KilatRemote_ios.ipa) on iPhone with AltStore, SideStore, or Sideloadly. Anyone holding a paired phone can type into your agents, so remove phones you no longer use. Details: [Remote control from your phone](https://kilat.revincolabs.com/en/docs#remote-control-from-your-phone).
+
 ## Privacy
 
-Kilat runs entirely on your computer. Tokens and API keys are stored in your system's secret store (Credential Manager, Keychain, or Secret Service), conversations stay where the CLIs keep them (`~/.claude`, `~/.codex`), and Kilat itself only contacts Anthropic to verify Claude tokens you add and GitHub (through `gh`) for account profiles. Details: [Data and privacy](https://kilat.revincolabs.com/en/docs#data-and-privacy).
+Kilat runs entirely on your computer, and remote control is off until you turn it on. Tokens and API keys are stored in your system's secret store (Credential Manager, Keychain, or Secret Service), conversations stay where the CLIs keep them (`~/.claude`, `~/.codex`), and Kilat itself only contacts Anthropic to verify Claude tokens you add and GitHub (through `gh`) for account profiles. Details: [Data and privacy](https://kilat.revincolabs.com/en/docs#data-and-privacy).
 
 ## Support
 

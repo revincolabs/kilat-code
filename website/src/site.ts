@@ -11,7 +11,7 @@ export const SITE_URL = "https://kilat.revincolabs.com";
 export const SITE_NAME = "Kilat Code";
 
 /** Shown on the docs pages and used as the docs' dateModified. Update when the docs change. */
-export const DOCS_UPDATED = "2026-11-24";
+export const DOCS_UPDATED = "2026-12-01";
 
 /** The publisher's entity, defined on revincolabs.com. */
 export const PUBLISHER = {

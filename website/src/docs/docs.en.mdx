@@ -241,6 +241,63 @@ Besides the agent terminals, there's a terminal panel at the bottom: Git Bash on
 
 When the Kilat window isn't focused, you get a system notification (and a sound, if enabled) when an agent **finishes**, **needs permission**, or **hits a limit**. If Kilat is focused but you're in another thread, a small toast appears.
 
+## Remote control from your phone
+
+Watch and drive your agents from your phone: see each thread's terminal, send prompts, approve permissions, start or stop agents, and choose what happens when an account hits its limit. There's no Kilat server in between: the phone connects straight to your computer, and everything is end-to-end encrypted.
+
+On the phone, Kilat Remote opens in the browser (nothing to install) or in the Kilat Remote app for Android and iPhone. Both work the same.
+
+### Turning it on
+
+Open **Accounts & Settings → Phone / Remote** and switch on **Remote control from a phone**. Kilat starts accepting connections on port `47420` and shows the computer's network addresses (the Tailscale one is marked). If another program already uses that port, a red message says so; enter another port in the **Port** field.
+
+While remote control is on, the status bar shows a phone icon with the number of phones connected right now. Click it to open this tab. Turning remote control off disconnects every phone right away.
+
+### Connecting a phone
+
+1. Click **Connect a phone**. A single-use QR code appears, valid for 10 minutes (remote control is turned on too if it was off).
+2. Scan it with the phone's camera. Kilat Remote opens in the browser and connects. With the Kilat Remote app, scan it from the app, or click **Copy link** and paste the link into the app.
+3. Once the phone connects, the QR code is replaced by the phone's name and a *"… connected"* notice appears. You can rename the phone in the **Paired phones** list.
+
+A paired phone reconnects by itself whenever you open Kilat Remote, as long as remote control is on.
+
+<Note>
+**Terminal size:** an agent has one terminal, shared by the computer and the phone. When you open a thread on the phone, its terminal takes the phone's width, and the computer shows **Sized for a phone**. As soon as you return to the Kilat window or type in it, the size goes back to the computer's.
+</Note>
+
+### Android app
+
+1. On the phone, download [`KilatRemote_android.apk`](https://github.com/revincolabs/kilat-code/releases/latest/download/KilatRemote_android.apk).
+2. Open the file. Android asks you to allow the browser or file manager you use to install unknown apps (**Install unknown apps**): allow it, go back, and tap **Install**.
+3. If Play Protect warns that the app isn't from the Play Store, tap **More details → Install anyway**.
+
+Open Kilat Remote and scan the QR code on the computer.
+
+### iPhone
+
+- **Nothing to install (easiest):** scan the QR code with the Camera app and open the link in Safari. To get back to it quickly, add it to the home screen with **Share → Add to Home Screen**. Kilat Remote on the home screen has its own storage, so pair it once more there: click **Copy link** on the computer, send the link to the iPhone, and paste it into Kilat Remote.
+- **App:** [`KilatRemote_ios.ipa`](https://github.com/revincolabs/kilat-code/releases/latest/download/KilatRemote_ios.ipa) isn't signed by Apple and isn't in the App Store. Sideload it with your Apple ID using **AltStore**, **SideStore**, or **Sideloadly**. With a free Apple ID, sideloaded apps have to be re-signed every 7 days (AltStore and SideStore can do that automatically).
+
+### Away from home (Tailscale)
+
+On the same Wi-Fi, the phone finds the computer directly. From another network (mobile data, office Wi-Fi), install [Tailscale](https://tailscale.com) on the computer and the phone and sign in with the same Tailscale account. The computer's Tailscale address (`100.x.x.x`) is put into the QR code automatically, so the phone can connect from anywhere. Install Tailscale before connecting the phone; if you add it later, connect the phone once more so it learns the address.
+
+Kilat doesn't open any port to the internet. Don't forward port `47420` on your router; use Tailscale.
+
+### Windows Firewall
+
+The first time remote control is turned on, Windows may ask whether Kilat Code may accept connections. Tick **Private networks** and click **Allow**. If you declined: **Windows Security → Firewall & network protection → Allow an app through firewall**, then tick Kilat Code under **Private**.
+
+Also make sure your Wi-Fi network has the *Private* profile in Windows (**Settings → Network & internet → Wi-Fi →** the network → **Private network**). On a *Public* network, Windows blocks connections from the phone.
+
+### Security
+
+- Remote control is off until you turn it on. Only phones paired through a QR code on this computer's screen can get in.
+- Everything (terminal output, what you type, the thread list) is end-to-end encrypted with a key for each phone. Keys are kept in your system's secret store, like account tokens.
+- A QR code works once and for 10 minutes. When the phone first connects, its key is replaced right away, so a photo of the QR code is useless afterwards.
+- Anyone holding a paired phone can type into your agents, and agents can run commands on your computer. Lock the phone with a PIN or fingerprint. If a phone is lost or no longer used, remove it from **Paired phones**: it's disconnected immediately.
+- The browser version loads its page over plain HTTP from your computer, so on a network you don't trust (public Wi-Fi, for example) someone else on that network could tamper with that page. On such networks, use the Kilat Remote app (its code ships inside the app) or Tailscale (the network itself is encrypted).
+
 ## Settings
 
 | Setting | What it does |
@@ -266,6 +323,7 @@ When the Kilat window isn't focused, you get a system notification (and a sound,
 ## Data and privacy
 
 - Kilat **has no servers**. There's no Kilat account and no telemetry.
+- [Remote control from your phone](#remote-control-from-your-phone) is off by default. When it's on, the phone connects straight to your computer (same Wi-Fi or Tailscale), end-to-end encrypted. The list of phones is in the app data; their keys are in your system's secret store.
 - Claude tokens and API keys are stored in your **system's secret store**, not in plain files: Credential Manager (Windows), Keychain (macOS), or Secret Service such as GNOME Keyring / KWallet (Linux).
 - App data (projects, the account list without secrets, threads, settings) is in `%APPDATA%\dev.kilat.code` (Windows), `~/Library/Application Support/dev.kilat.code` (macOS), or `~/.local/share/dev.kilat.code` (Linux).
 - Conversations are stored by each CLI in `~/.claude` and `~/.codex`, exactly as without Kilat. Claude ↔ ChatGPT handoff files are in the `handoff` folder of Kilat's data.
@@ -277,6 +335,7 @@ When the Kilat window isn't focused, you get a system notification (and a sound,
 - **Claude:** Kilat adds a settings file through `--settings` with `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure`, and `Notification` hooks and a status line. The hooks call `kilat.exe --kilat-hook`, a tiny process that forwards the data to Kilat over a local `127.0.0.1` socket with a random key, then exits.
 - **Codex:** Kilat reads the session (rollout) files Codex writes to learn the session id, working state, usage, and limits. Codex runs with `--no-daemon` so each account really uses its own login.
 - **Accounts:** Claude accounts are told apart through `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`; ChatGPT accounts through their own `CODEX_HOME`.
+- **Remote control:** while it's on, Kilat runs a small server (HTTP + WebSocket) on port `47420` that serves Kilat Remote and relays the agent terminals to the phone. The phone proves itself with the key from the QR code (HMAC-SHA256), then every message is encrypted with ChaCha20-Poly1305 using a separate session key for each direction.
 
 ## Troubleshooting
 
@@ -303,6 +362,13 @@ The numbers appear after the agent sends its first request. If you have your own
 ### The terminal looks garbled after switching threads
 
 Resize the window slightly, or click the restart button (circular arrow) in the bar above the terminal. The agent redraws its screen.
+
+### The phone can't connect
+
+- Make sure remote control is on and the **Phone / Remote** tab says *On, listening on port …* without a red message.
+- The phone and the computer have to be on the same Wi-Fi, or both on Tailscale. Guest Wi-Fi and some routers (*AP isolation* / *client isolation*) keep devices apart.
+- On Windows, check the firewall permission and the *Private* network profile (see [Windows Firewall](#windows-firewall)).
+- A QR code expires after 10 minutes or once it's used. Click **New QR code**.
 
 ## Uninstalling Kilat
 

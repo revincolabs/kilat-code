@@ -8,9 +8,14 @@
 //   wait     waiting for the limit to reset (wait bar)
 //   welcome  no thread selected
 //   accounts the Akun & Pengaturan dialog
+//   remote   the same dialog on the HP / Remote tab (Kilat Remote on, three phones)
+//   remote-pair       … with a QR code shown
+//   remote-done       … the QR code gets used after 2.5 s (success state + toast)
 // Add &w=1 for a terminal panel at the bottom.
 import { mockIPC } from "@tauri-apps/api/mocks";
-import type { Account, AppData, ThreadMeta } from "../lib/api";
+import { emit } from "@tauri-apps/api/event";
+import type { Account, AppData, PairInfo, RemoteDevice, RemoteStatus, ThreadMeta } from "../lib/api";
+import { SAMPLE_PAIR_URL, SAMPLE_QR_SVG } from "./sample-qr";
 
 const q = new URLSearchParams(location.search);
 const scenario = q.get("s") ?? "limit";
@@ -111,6 +116,48 @@ const threads: ThreadMeta[] = [
   thread({ id: "t6", projectId: "p2", title: L("Coba Bun untuk test", "Try Bun for tests"), cwd: ROOT2, status: "off", archived: true, updatedAt: now - 5 * 24 * HOUR }),
 ];
 
+// ------------------------------------------------------------- Kilat Remote
+
+const DAY = 24 * HOUR;
+/** yesterday at 21:14 */
+const yesterday = (() => {
+  const d = new Date(now - DAY);
+  d.setHours(21, 14, 0, 0);
+  return d.getTime();
+})();
+const remoteState: RemoteStatus = {
+  enabled: true,
+  port: 47420,
+  running: true,
+  error: null,
+  hosts: ["192.168.1.5", "100.101.102.103"],
+  computerName: L("LAPTOP-SAYA", "MY-LAPTOP"),
+  devices: [
+    { id: "a1b2c3d4e5f60718", name: "Pixel 8", client: "android", paired: true, createdAt: now - 12 * DAY, lastSeen: now, expiresAt: null, connected: true },
+    { id: "0918f7e6d5c4b3a2", name: L("iPad Safari", "iPad Safari"), client: "web", paired: true, createdAt: now - 6 * DAY, lastSeen: yesterday, expiresAt: null, connected: false },
+    { id: "5e6f7a8b9c0d1e2f", name: "", client: "", paired: false, createdAt: now - 3 * MIN, lastSeen: null, expiresAt: now + 7 * MIN, connected: false },
+  ],
+};
+let pairs = 0;
+
+function remotePair(): PairInfo {
+  remoteState.enabled = true;
+  remoteState.running = true;
+  remoteState.error = null;
+  const id = `77${String(++pairs).padStart(2, "0")}aa55cc33ee11`;
+  const expiresAt = Date.now() + 10 * MIN;
+  remoteState.devices.push({ id, name: "", client: "", paired: false, createdAt: Date.now(), lastSeen: null, expiresAt, connected: false });
+  if (scenario === "remote-done") {
+    // The phone scans the code: first handshake, then the key rotates (PROTOCOL §2).
+    setTimeout(() => {
+      const d = remoteState.devices.find((x) => x.id === id)!;
+      Object.assign(d, { name: "iPhone 15", client: "ios", paired: true, expiresAt: null, connected: true, lastSeen: Date.now() });
+      emit("remote-changed", null);
+    }, 2500);
+  }
+  return { deviceId: id, url: SAMPLE_PAIR_URL, qrSvg: SAMPLE_QR_SVG, expiresAt, hosts: remoteState.hosts };
+}
+
 const data: AppData = {
   projects: [
     { id: "p1", name: P1, path: ROOT1, githubAccountId: "g-1", createdAt: now - 20 * 24 * HOUR },
@@ -131,6 +178,7 @@ const data: AppData = {
     claudeChrome: false,
     continuePrompt: L("Lanjutkan pekerjaan yang tadi terhenti karena limit akun.", "Continue the work that stopped because the account hit its limit."),
   },
+  remote: { enabled: true, port: 47420, devices: [] },
 };
 
 // ---------------------------------------------------------- terminal screens
@@ -306,6 +354,26 @@ mockIPC(
       }
       case "fs_read_file":
         return files[Object.keys(files).find((k) => String(args.path).endsWith(k)) ?? ""] ?? L("// contoh\n", "// example\n");
+      case "remote_status":
+        return structuredClone(remoteState);
+      case "remote_set":
+        remoteState.enabled = args.enabled;
+        remoteState.port = args.port;
+        // Port 1420 is Vite's: shows the "port in use" state.
+        remoteState.running = args.enabled && args.port !== 1420;
+        remoteState.error = args.enabled && args.port === 1420 ? L("port 1420 sudah dipakai program lain", "port 1420 is already in use by another program") : null;
+        if (!remoteState.running) remoteState.devices.forEach((d) => (d.connected = false));
+        return structuredClone(remoteState);
+      case "remote_pair":
+        return remotePair();
+      case "remote_revoke":
+        remoteState.devices = remoteState.devices.filter((d) => d.id !== args.id);
+        return structuredClone(remoteState);
+      case "remote_rename": {
+        const d = remoteState.devices.find((x) => x.id === args.id);
+        if (d) d.name = args.name;
+        return structuredClone(remoteState);
+      }
       case "fs_list_files":
         return ["src/payments/charge.ts", "src/payments/ledger.ts", "src/payments/gateway.ts", "src/pages/checkout.tsx", "tests/charge.test.ts"];
       default:
@@ -316,7 +384,18 @@ mockIPC(
 );
 
 // Which project/thread is open comes from localStorage at start-up.
-const open: Record<string, string | null> = { run: "t1", limit: "t1", wait: "t1", work: "t1", editor: "t1", accounts: "t1", welcome: null };
+const open: Record<string, string | null> = {
+  run: "t1",
+  limit: "t1",
+  wait: "t1",
+  work: "t1",
+  editor: "t1",
+  accounts: "t1",
+  remote: "t1",
+  "remote-pair": "t1",
+  "remote-done": "t1",
+  welcome: null,
+};
 try {
   localStorage.setItem("kilat.project", "p1");
   if (open[scenario]) localStorage.setItem("kilat.thread", open[scenario]!);

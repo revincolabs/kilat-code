@@ -4,6 +4,8 @@
   import { app, accountsOf, isLimited, accountIdentity, fail, toast, reloadData } from "../lib/state.svelte";
   import Terminal from "./Terminal.svelte";
   import Icon from "./Icon.svelte";
+  import RemotePanel from "./RemotePanel.svelte";
+  import { remote } from "../lib/remote.svelte";
   import { chime } from "../lib/sound";
   import { fmtReset } from "../lib/format";
   import { updater, checkForUpdate, installUpdate } from "../lib/updater.svelte";
@@ -11,13 +13,21 @@
   import { id as idText } from "../lib/i18n/id";
   import { en as enText } from "../lib/i18n/en";
 
-  type Tab = "claude" | "codex" | "github" | "settings";
+  type Tab = "claude" | "codex" | "github" | "remote" | "settings";
   const tabs: { id: Tab; label: string }[] = $derived([
     { id: "claude", label: "Claude" },
     { id: "codex", label: "ChatGPT / Codex" },
     { id: "github", label: "GitHub" },
+    { id: "remote", label: tr().remote.tab },
     { id: "settings", label: tr().accounts.settingsTab },
   ]);
+
+  /** the number next to a tab: accounts, or paired phones */
+  function tabCount(id: Tab): number | null {
+    if (id === "settings") return null;
+    if (id === "remote") return remote.status?.devices.filter((d) => d.paired).length ?? 0;
+    return accountsOf(id).length;
+  }
 
   let newLabel = $state("");
   let apiKey = $state("");
@@ -42,7 +52,7 @@
   let modelsText = $state((app.data.settings.claudeModels ?? []).join(", "));
   let busy = $state(false);
 
-  const list = $derived(app.accountsTab === "settings" ? [] : accountsOf(app.accountsTab));
+  const list = $derived(app.accountsTab === "settings" || app.accountsTab === "remote" ? [] : accountsOf(app.accountsTab));
   /** Name is required and must be unique so accounts are never confused. */
   const nameError = $derived.by(() => {
     const n = newLabel.trim();
@@ -262,7 +272,7 @@
       {#each tabs as t}
         <button class="ghost" role="tab" aria-selected={app.accountsTab === t.id} class:sel={app.accountsTab === t.id} onclick={() => { app.accountsTab = t.id; endSetup(); }}>
           {t.label}
-          {#if t.id !== "settings"}<span class="n">{accountsOf(t.id).length}</span>{/if}
+          {#if tabCount(t.id) != null}<span class="n">{tabCount(t.id)}</span>{/if}
         </button>
       {/each}
     </div>
@@ -426,6 +436,8 @@
             <button disabled={busy} onclick={ghImport}><Icon name="refresh" size={13} /> {busy ? tr().accounts.importing : tr().accounts.importGh}</button>
           </div>
         {/if}
+      {:else if app.accountsTab === "remote"}
+        <RemotePanel />
       {:else}
         <div class="settings">
           <div class="label">{tr().settings.language}</div>

@@ -52,7 +52,7 @@ export const app = $state({
   codexModels: [] as { id: string; name: string }[],
   toasts: [] as Toast[],
   accountsOpen: false,
-  accountsTab: "claude" as "claude" | "codex" | "github" | "settings",
+  accountsTab: "claude" as "claude" | "codex" | "github" | "settings" | "remote",
   /** bumps whenever an agent finishes a turn — panels refresh on it */
   fsTick: 0,
   /** Ctrl+P file picker */

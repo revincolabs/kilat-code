@@ -4,6 +4,7 @@
   import { updater, installUpdate } from "../lib/updater.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n/index.svelte";
+  import { remote, connectedCount } from "../lib/remote.svelte";
 
   const project = $derived(activeProject());
   const ghAccounts = $derived(accountsOf("github"));
@@ -15,6 +16,21 @@
       !app.tools.gh && "gh",
     ].filter(Boolean) as string[],
   );
+
+  const phones = $derived(connectedCount());
+  const remoteDown = $derived(!!remote.status?.enabled && !remote.status.running);
+  const remoteTitle = $derived(
+    !remoteDown
+      ? t().remote.statusTitle(phones)
+      : remote.status?.error
+        ? t().remote.statusError(remote.status.error)
+        : `${t().remote.name}: ${t().remote.starting}`,
+  );
+
+  function openRemote() {
+    app.accountsTab = "remote";
+    app.accountsOpen = true;
+  }
 
   async function setGithub(e: Event) {
     const v = (e.target as HTMLSelectElement).value;
@@ -53,6 +69,18 @@
   {#if missing.length}
     <button class="ghost warn" onclick={() => { app.accountsTab = "settings"; app.accountsOpen = true; }}>
       <Icon name="alert" size={12} /> {t().status.missing(missing.join(", "))}
+    </button>
+  {/if}
+  {#if remote.status?.enabled}
+    <button
+      class="ghost remote"
+      class:warn={remoteDown}
+      class:live={phones > 0}
+      title={remoteTitle}
+      aria-label={remoteTitle}
+      onclick={openRemote}
+    >
+      <Icon name="phone" size={12} />{#if phones > 0}<span>{phones}</span>{/if}
     </button>
   {/if}
   {#if busyCount() > 0}
@@ -128,6 +156,12 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .remote {
+    gap: 4px;
+  }
+  .remote.live {
+    color: var(--fg-2);
   }
   .ver {
     padding-right: 4px;

@@ -93,6 +93,42 @@ export interface AppData {
   accounts: Account[];
   settings: Settings;
   threads: ThreadMeta[];
+  /** Kilat Remote settings as stored (the live state comes from `remote_status`) */
+  remote?: { enabled: boolean; port: number; devices: unknown[] };
+}
+
+/** A phone paired (or being paired) with Kilat Remote. Times are ms. */
+export interface RemoteDevice {
+  id: string;
+  name: string;
+  /** "android" | "ios" (the Kilat Remote app), "web" (a browser), "" (never connected) */
+  client: string;
+  paired: boolean;
+  createdAt: number;
+  lastSeen: number | null;
+  /** pending devices only: the QR code stops working at this time */
+  expiresAt: number | null;
+  connected: boolean;
+}
+
+export interface RemoteStatus {
+  enabled: boolean;
+  port: number;
+  running: boolean;
+  /** why the server isn't running although it's enabled (e.g. the port is in use) */
+  error: string | null;
+  hosts: string[];
+  computerName: string;
+  devices: RemoteDevice[];
+}
+
+export interface PairInfo {
+  deviceId: string;
+  url: string;
+  /** SVG markup of the QR code (dark on white) */
+  qrSvg: string;
+  expiresAt: number;
+  hosts: string[];
 }
 
 export interface Tools {
@@ -230,6 +266,15 @@ export const api = {
   writeFile: (path: string, content: string) => invoke<void>("fs_write_file", { path, content }),
   gitStatus: (cwd: string) => invoke<GitStatus>("git_status", { cwd }),
   gitDiff: (cwd: string, path: string) => invoke<string>("git_diff", { cwd, path }),
+
+  // Kilat Remote (phone remote control, see remote/PROTOCOL.md)
+  remoteStatus: () => invoke<RemoteStatus>("remote_status"),
+  /** start / stop the server; a bind failure comes back as `error` with `running: false` */
+  remoteSet: (enabled: boolean, port: number) => invoke<RemoteStatus>("remote_set", { enabled, port }),
+  /** turns remote control on if needed and creates a pending device (single-use QR, 10 minutes) */
+  remotePair: () => invoke<PairInfo>("remote_pair"),
+  remoteRevoke: (id: string) => invoke<RemoteStatus>("remote_revoke", { id }),
+  remoteRename: (id: string, name: string) => invoke<RemoteStatus>("remote_rename", { id, name }),
 };
 
 export function errMsg(e: unknown): string {
