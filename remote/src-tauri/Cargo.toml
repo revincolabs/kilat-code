@@ -1,0 +1,30 @@
+[package]
+name = "kilat-remote"
+version = "0.3.0"
+description = "Kilat Remote - watch and drive the agents of Kilat Code from a phone"
+authors = ["revincolabs"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "kilat_remote_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# the WebSocket to the computer runs in Rust: no mixed-content or
+# cleartext rules of the webview apply to ws://<LAN address>
+tauri-plugin-websocket = "2"
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

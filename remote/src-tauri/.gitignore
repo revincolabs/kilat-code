@@ -1,0 +1,5 @@
+# Generated: CI runs `tauri android init --ci` / `tauri ios init --ci` and
+# `tauri icon ../assets/icon.png`; cargo builds into target/.
+/target/
+/gen/
+/icons/
