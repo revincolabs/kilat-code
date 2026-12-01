@@ -1,7 +1,7 @@
 # Build Kilat Remote, the phone app (remote/), for Android (.apk) and iOS
 # (unsigned .ipa, for sideloading with AltStore / SideStore / Sideloadly).
-# Runs on pushes to the remote-control branch, on v* tags (the files are added
-# to that tag's GitHub Release) and by hand.
+# Runs on pushes to main that touch the phone app, on v* tags (the files are
+# added to that tag's GitHub Release) and by hand.
 #
 # Android signing uses these repository secrets when they exist; without them
 # the APK is signed with a throwaway key (a warning says so):
@@ -18,7 +18,13 @@ name: Mobile
 
 on:
   push:
-    branches: [remote-control]
+    branches: [main]
+    paths:
+      - "remote/**"
+      - ".github/workflows/mobile.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "vite.remote.config.ts"
     tags: ["v*"]
   workflow_dispatch:
 

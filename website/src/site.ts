@@ -1,6 +1,6 @@
 // Everything that changes with a release lives here.
 
-export const VERSION = "0.2.1";
+export const VERSION = "0.3.0";
 
 export const REPO = "revincolabs/kilat-code";
 export const REPO_URL = `https://github.com/${REPO}`;
